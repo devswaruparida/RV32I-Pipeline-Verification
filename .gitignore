@@ -1,0 +1,7 @@
+/simulation
+/hex/results.txt
+/hex/layered.vcd
+/verification/obj_*/
+/verification/reports/*/compile.log
+/verification/reports/*/simulation.log
+/verification/reports/*/layered.vcd

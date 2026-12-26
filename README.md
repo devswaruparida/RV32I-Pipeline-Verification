@@ -1,75 +1,85 @@
-# A 32-bit 5-Stage Pipelined RISC-V Processor Core
+# RV32I Pipeline Verification
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Language](https://img.shields.io/badge/Language-Verilog-blue.svg)](./)
-[![Tool](https://img.shields.io/badge/Tool-Vivado%202024.1-purple.svg)](./)
+A class-based SystemVerilog testbench for directed verification of a five-stage RV32I pipelined processor. The testbench checks selected forwarding, load-use, branch, and x0 behaviours. A Python script builds and runs the normal and negative-test versions.
 
-An implementation of a 32-bit, five-stage pipelined RISC-V processor with base integer extension. Designed in Verilog HDL the processor has pipeline registers and a hazard unit for data forwarding and control hazards.
+## Design under test
 
-### Key Features
-* **ISA:** RV32I Base Integer Instruction Set
-* **Architecture:** 5-Stage Pipelined Datapath with Hazard Detection
-* **Hazard Handling:** A hazard unit supporting data forwarding, load-use stalling, and control hazard flushing
-* **Modularity:** Designed separate modules for ALU, Control Unit, Hazard Unit, Register File, and Pipeline Registers for clean separation of concerns
-* **Reproducible Workflow:** Used `Makefile` for automating build processes
+The processor RTL used here was created by [Sreeram Ramesh](https://github.com/Sreeram-Ramesh/riscv-five-stage-pipelined-core). It is the design under test (DUT). This repository focuses on the verification environment and regression script. The processor RTL is not my design. The upstream repository lists an MIT license. Keep its original LICENSE file and attribution when redistributing the RTL.
 
-Find more information about the datapath architecture in [here](/doc/architecture.md).
+## Verification environment
 
-## Project Tree
+The testbench follows a simple class-based structure with a transaction, generator, driver, monitor, scoreboard, agent, environment, and test. It uses directed instruction sequences so each scenario is reproducible.
 
+| Scenario | What is checked |
+| --- | --- |
+| RAW forwarding | Operands are forwarded from later pipeline stages |
+| Load-use hazard | The dependent instruction waits and a bubble is inserted |
+| Taken branch | Wrong-path instructions are flushed and execution reaches the target |
+| Forwarding priority | The newest available result is forwarded |
+| x0 behaviour | Reads from x0 produce zero |
 
+The negative-test file changes the expected x2 result in the forwarding-priority scenario from 36 to 40. The DUT produces 36, so the scoreboard reports a mismatch and the final test is marked NOT RUN. This intentionally checks failure reporting. It does not indicate a processor bug.
+
+## Run the regression
+
+Run from the repository root. Verilator and Python 3 are required. The commands below use the virtual environment and Verilator CLI used during development.
+
+```bash
+source ~/verilator-env/bin/activate
+python3 verification/scripts/run_regression.py
 ```
-├── doc/                    # Documentation (Architecture, Diagrams)
-├── hex/                    # hex file acting as the instruction mem (*.hex)
-├── rtl/                    # Verilog RTL source files (*.v)
-├── scripts/                # Build and simulation scripts (*.tcl)
-├── tb/                     # Verilog testbenches
-├── LICENSE                 # MIT License
-└── Makefile                # Makefile for automating the build process
+
+Enter `1` for the normal testbench or `2` for the deliberate failure testbench.
+
+The script writes compile and simulation logs, a CSV result table, an error log, and a VCD waveform under `verification/reports/normal/` or `verification/reports/negative/`.
+
+To view the normal waveform:
+
+```bash
+gtkwave verification/reports/normal/layered.vcd
 ```
 
-## Workflow using Make
+## Results
 
-This project uses a `Makefile` to automate all common tasks. All commands must be run from the root directory of the repository.
+| Scenario | Normal run | Negative run |
+| --- | --- | --- |
+| RAW forwarding | PASS | PASS |
+| Load-use hazard | PASS | PASS |
+| Taken branch | PASS | PASS |
+| Forwarding priority | PASS | FAIL, expected result changed deliberately |
+| x0 behaviour | PASS | NOT RUN after the deliberate failure |
 
-### Prerequisites
-* Xilinx Vivado Design Suite (e.g., 2024.1 or later)
-* `make` build automation tool
+All five directed scenarios pass in the normal run. The negative run confirms that the scoreboard detects an incorrect expected value and that the Python report marks the remaining scenario as NOT RUN.
 
-### Instructions
+## Waveforms
 
-1.  **Clone the Repository:**
-    ```shell
-    git clone [https://github.com/Sreeram-Ramesh/riscv-five-stage-pipelined-core.git](https://github.com/Sreeram-Ramesh/riscv-five-stage-pipelined-core.git)
-    cd riscv-five-stage-pipelined-core
-    ```
+### Full regression
 
-2.  **Build the Vivado Project:**
-    This command generates a fresh Vivado project in the `build/` directory using the provided Tcl script.
-    ```shell
-    make
-    ```
+![Full regression waveform](verification/images/overview.png)
 
-3.  **Clean the Project:**
-    This command completely removes the generated `build/` directory and all log files, ensuring a clean state.
-    ```shell
-    make clean
-    ```
+### RAW forwarding
 
-4.  **Open the Project in the GUI:**
-    This command opens the generated project in the Vivado GUI for analysis and simulation.
-    ```shell
-    make gui
-    ```
+![RAW forwarding waveform](verification/images/raw_forwarding.png)
 
-## Future Works
-- Working on a RISCV SoC that can be implemented on Zynq 7000 SoC.
-- Cache hierarchy implementation with cache replacement policies.   
+### Load-use stall
 
-## Acknowledgements
+![Load-use stall waveform](verification/images/load_use_stall.png)
 
- - [e-Yantra 2024 Competition](https://www.e-yantra.org/)
- - [IIT Hyderabad Next Gen Computer Architecture (ROCA 2025)](https://www.linkedin.com/posts/department-of-cse-iit-hyderabad_roca2025-iithyderabad-intelindia-activity-7353655624469037058-1N_4?utm_source=share&utm_medium=member_ios&rcm=ACoAADkvqGUB94WOdm3s7FTbFnSzMv0dUWeNtaY)
- - [RISCV Handbook - Patterson and Hennessy](https://www.cs.sfu.ca/~ashriram/Courses/CS295/assets/books/HandP_RISCV.pdf)
- - [Sarah Harris - YouTube](https://www.youtube.com/@sarahharris6912)
+### Branch flush
 
+![Branch flush waveform](verification/images/branch_flush.png)
+
+## Project files
+
+```text
+verification/
+├── images/
+├── reports/
+├── scripts/
+│   └── run_regression.py
+└── tb/
+    ├── rv32i_pipeline_tb.sv
+    └── rv32i_pipeline_negative_tb.sv
+```
+
+This is a directed functional verification exercise. It is not a complete RV32I compliance test suite, and it does not use the UVM library.

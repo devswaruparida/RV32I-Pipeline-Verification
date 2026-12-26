@@ -1,0 +1,2 @@
+[686000] %Fatal: rv32i_pipeline_negative_tb.sv:219: Assertion failed in $unit.scoreboard.check_write: test 4 expected pc=12 x2=40, got pc=12 x2=36
+%Error: verification/tb/rv32i_pipeline_negative_tb.sv:219: Verilog $stop
